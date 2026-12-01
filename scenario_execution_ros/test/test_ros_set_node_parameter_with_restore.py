@@ -72,6 +72,10 @@ class TestRosSetNodeParameterWithRestore(unittest.TestCase):
         self.assertTrue(self.run_scenario('test_ros_set_node_parameter_with_restore.osc'))
         self.assertEqual(self.set_values, [[1.0, 2.0], ORIGINAL_VALUE])
 
+    def test_set_twice_restores_first_original(self):
+        self.assertTrue(self.run_scenario('test_ros_set_node_parameter_with_restore_twice.osc'))
+        self.assertEqual(self.set_values, [[1.0, 2.0], [3.0, 4.0], ORIGINAL_VALUE])
+
     def test_rejected_value(self):
         self.assertFalse(self.run_scenario('test_ros_set_node_parameter_with_restore_rejected.osc'))
         # the rejected value is never applied, the restore sets the original value again

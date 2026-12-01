@@ -168,6 +168,7 @@ action set_node_parameter:
 action set_node_parameter_with_restore:
     # Set a parameter of a node and restore its original value on scenario shutdown (success, failure, timeout or
     # Ctrl-C). Unlike set_node_parameter, the value is parsed as by `ros2 param set`, so numeric arrays are supported.
+    # If several actions set the same parameter, only the first one restores it, whatever the shutdown order.
     node_name: string                    # name of the node
     parameter_name: string               # name of the parameter
     parameter_value: string              # new value of the parameter

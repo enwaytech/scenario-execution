@@ -15,7 +15,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-from typing import Any, Optional, Tuple, override
+from typing import Any, Optional, override, Tuple
 
 import py_trees
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
@@ -38,7 +38,11 @@ class RosSetNodeParameterWithRestore(RosSetNodeParameter):
     Set a node parameter and restore its original value on scenario shutdown (success, failure, timeout or Ctrl-C).
 
     Unlike set_node_parameter, the value is parsed as by `ros2 param set`, so numeric arrays are supported.
+    If several actions set the same parameter, only the first one restores it, whatever the shutdown order.
     """
+
+    # (service name, parameter name) -> original value, shared by all actions of the scenario
+    _original_values: dict[Tuple[str, str], ParameterValue] = {}
 
     def __init__(self, node_name: str, parameter_name: str) -> None:
         super().__init__(node_name=node_name, parameter_name=parameter_name)
@@ -47,6 +51,7 @@ class RosSetNodeParameterWithRestore(RosSetNodeParameter):
         self._get_client: Optional[Client] = None
         self._get_future: Optional[Future] = None
         self._original_value: Optional[ParameterValue] = None
+        self._owns_restore = False
         self._restore_requested = False
 
     @override
@@ -76,6 +81,11 @@ class RosSetNodeParameterWithRestore(RosSetNodeParameter):
                 self.feedback_message = f'Parameter {self.parameter_name} is not declared'
                 return py_trees.common.Status.FAILURE
             self._original_value = values[0]
+            # add the original value to the shared dictionary if not already present, and this action becomes the owner
+            key = (self.service_name, self.parameter_name)
+            if key not in self._original_values:
+                self._original_values[key] = self._original_value
+                self._owns_restore = True
 
         return super().update()
 
@@ -86,9 +96,10 @@ class RosSetNodeParameterWithRestore(RosSetNodeParameter):
 
     @override
     def shutdown(self) -> None:
-        if self._original_value is None or self._restore_requested:
+        if not self._owns_restore or self._restore_requested:
             return
         self._restore_requested = True
+        self._original_values.pop((self.service_name, self.parameter_name), None)
 
         # The scenario node is destroyed right after the behaviors shut down, so restore with a temporary node and
         # wait for the reply here
