@@ -158,9 +158,20 @@ class RosActionCall(BaseAction):
             return
         self.current_state = ActionCallActionState.ACTION_ACCEPTED
         self.feedback_message = f"Goal accepted."  # pylint: disable= attribute-defined-outside-init
-        if not self.success_on_acceptance:
-            get_result_future = self.goal_handle.get_result_async()
+        get_result_future = self.goal_handle.get_result_async()
+        if self.success_on_acceptance:
+            # the behavior already succeeded, the result is only needed to know when the goal is finished
+            goal_handle = self.goal_handle
+            get_result_future.add_done_callback(lambda _: self.release_goal_handle(goal_handle))
+        else:
             get_result_future.add_done_callback(self.get_result_callback)
+
+    def release_goal_handle(self, goal_handle):
+        """
+        Forget a finished goal, so that it is not canceled on shutdown
+        """
+        if self.goal_handle is goal_handle:
+            self.goal_handle = None
 
     def get_result_callback(self, future):
         """
@@ -186,10 +197,15 @@ class RosActionCall(BaseAction):
                 self.current_state = ActionCallActionState.ERROR
 
     def shutdown(self):
-        if self.goal_handle:
-            future = self.goal_handle.cancel_goal_async()
-            shutdown_handler = ShutdownHandler.get_instance()
-            shutdown_handler.add_future(future)
+        if not self.goal_handle:
+            return
+        if not self.client.server_is_ready():
+            # without an action server the cancel request is never answered and the shutdown would wait forever
+            self.logger.info(f"Action server {self.action_name} is gone, not canceling the goal.")
+            return
+        future = self.goal_handle.cancel_goal_async()
+        shutdown_handler = ShutdownHandler.get_instance()
+        shutdown_handler.add_future(future)
 
     def get_feedback_message(self, current_state):
         feedback_message = None
