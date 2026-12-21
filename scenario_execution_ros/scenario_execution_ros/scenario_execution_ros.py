@@ -148,6 +148,8 @@ class ROSScenarioExecution(ScenarioExecution):
                 if self.shutdown_task is not None and self.shutdown_task.done():
                     shutdown_handler = ShutdownHandler.get_instance()
                     if shutdown_handler.is_done():
+                        if not shutdown_handler.all_futures_done():
+                            self.logger.warning("Not all requests sent during shutdown were answered in time.")
                         self.logger.info("Shutting down finished.")
                         break
         except Exception as e:  # pylint: disable=broad-except

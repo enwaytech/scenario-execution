@@ -43,9 +43,12 @@ class ScenarioExecutionConfig:
 
 class ShutdownHandler:
     _instance = None
+    # a future may never complete, e.g. a request to a node that is gone, so the shutdown only waits this long for it
+    FUTURE_TIMEOUT = 5.0  # seconds
 
     def __init__(self):
         self.futures = []
+        self.deadline = None
 
     def get_instance():  # pylint: disable=no-method-argument
         if ShutdownHandler._instance is None:
@@ -54,9 +57,13 @@ class ShutdownHandler:
 
     def add_future(self, future):
         self.futures.append(future)
+        self.deadline = time.monotonic() + ShutdownHandler.FUTURE_TIMEOUT
+
+    def all_futures_done(self):
+        return all(fut.done() for fut in self.futures)
 
     def is_done(self):
-        return all(fut.done() for fut in self.futures)
+        return self.all_futures_done() or time.monotonic() > self.deadline
 
 
 @dataclass

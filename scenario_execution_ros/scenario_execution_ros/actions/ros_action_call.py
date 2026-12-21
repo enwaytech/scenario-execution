@@ -200,7 +200,7 @@ class RosActionCall(BaseAction):
         if not self.goal_handle:
             return
         if not self.client.server_is_ready():
-            # without an action server the cancel request is never answered and the shutdown would wait forever
+            # without an action server the cancel request is never answered, so do not make the shutdown wait for it
             self.logger.info(f"Action server {self.action_name} is gone, not canceling the goal.")
             return
         future = self.goal_handle.cancel_goal_async()
